@@ -1,0 +1,6 @@
+{
+  "name": "בר כהן | פסיכותרפיה אינטגרטיבית",
+  "description": "פסיכותרפיה אינטגרטיבית למבוגרים במודיעין. טיפול בחרדה, דיכאון, טראומה, מערכות יחסים ומשברי חיים בעברית ובאנגלית.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
