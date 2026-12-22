@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   APP_IMAGES,
   CONTACT_PHONE_DISPLAY,
   CONTACT_PHONE_RAW,
   WHATSAPP_BASE_URL,
 } from '../data/assets';
+import { getRouteHref, shouldInterceptNavigationClick } from '../lib/routing';
 import type { Lang, LocaleBundle, RouteId } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 import { OfflineIndicator } from './OfflineIndicator';
@@ -52,7 +53,9 @@ export function Layout({
     };
   }, []);
 
-  const handleNav = (next: RouteId) => {
+  const handleLinkClick = (next: RouteId) => (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!shouldInterceptNavigationClick(event)) return;
+    event.preventDefault();
     setMenuOpen(false);
     onNavigate(next);
   };
@@ -67,22 +70,22 @@ export function Layout({
 
       <header className="header" ref={headerRef}>
         <div className="nav">
-          <button
-            type="button"
+          <a
             className="brand"
-            onClick={() => handleNav('home')}
+            href={getRouteHref('home')}
+            onClick={handleLinkClick('home')}
           >
             <img alt={t.brand} src={APP_IMAGES.mandala} />
             <span>{t.brand}</span>
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
             className="cta"
-            onClick={() => handleNav('contact')}
+            href={getRouteHref('contact')}
+            onClick={handleLinkClick('contact')}
           >
             {t.cta}
-          </button>
+          </a>
 
           <button
             type="button"
@@ -106,24 +109,24 @@ export function Layout({
             className={`links${menuOpen ? ' open' : ''}`}
           >
             {t.nav.map((item) => (
-              <button
+              <a
                 key={item.route}
-                type="button"
                 className="nav-link"
+                href={getRouteHref(item.route)}
                 aria-current={route === item.route ? 'page' : undefined}
-                onClick={() => handleNav(item.route)}
+                onClick={handleLinkClick(item.route)}
               >
                 {item.label}
-              </button>
+              </a>
             ))}
-            <button
-              type="button"
+            <a
               className="nav-link"
+              href={getRouteHref('contact')}
               aria-current={route === 'contact' ? 'page' : undefined}
-              onClick={() => handleNav('contact')}
+              onClick={handleLinkClick('contact')}
             >
               {t.contact.crumb}
-            </button>
+            </a>
             <PWAInstallButton t={t} variant="menu" />
             <button
               type="button"
@@ -155,10 +158,14 @@ export function Layout({
       <footer className="footer">
         <div className="foot">
           <div>
-            <div className="brand">
+            <a
+              className="brand"
+              href={getRouteHref('home')}
+              onClick={handleLinkClick('home')}
+            >
               <img alt={t.brand} src={APP_IMAGES.mandala} />
               <span>{t.brand}</span>
-            </div>
+            </a>
             <p>{t.footer.desc}</p>
             <a href={`tel:${CONTACT_PHONE_RAW}`} dir="ltr">
               {CONTACT_PHONE_DISPLAY}
@@ -168,57 +175,57 @@ export function Layout({
 
           <div>
             <h3>{t.footer.navTitle}</h3>
-            {t.nav.slice(0, 4).map((item) => (
-              <button
+            {t.nav.slice(0, 5).map((item) => (
+              <a
                 key={item.route}
-                type="button"
                 className="foot-link"
-                onClick={() => handleNav(item.route)}
+                href={getRouteHref(item.route)}
+                onClick={handleLinkClick(item.route)}
               >
                 {item.label}
-              </button>
+              </a>
             ))}
-            <button
-              type="button"
+            <a
               className="foot-link"
-              onClick={() => handleNav('contact')}
+              href={getRouteHref('contact')}
+              onClick={handleLinkClick('contact')}
             >
               {t.contact.crumb}
-            </button>
+            </a>
           </div>
 
           <div>
             <h3>{t.footer.topicsTitle}</h3>
             {t.cards.map((card) => (
-              <button
+              <a
                 key={card.route}
-                type="button"
                 className="foot-link"
-                onClick={() => handleNav(card.route)}
+                href={getRouteHref(card.route)}
+                onClick={handleLinkClick(card.route)}
               >
                 {card.group}
-              </button>
+              </a>
             ))}
           </div>
         </div>
 
         <p className="note">
           © {new Date().getFullYear()} {t.brand} ·{' '}
-          <button
-            type="button"
+          <a
             className="note-link"
-            onClick={() => handleNav('privacy')}
+            href={getRouteHref('privacy')}
+            onClick={handleLinkClick('privacy')}
           >
             {t.footer.privacy}
-          </button>{' '}
+          </a>{' '}
           ·{' '}
-          <button
-            type="button"
+          <a
             className="note-link"
-            onClick={() => handleNav('accessibility')}
+            href={getRouteHref('accessibility')}
+            onClick={handleLinkClick('accessibility')}
           >
             {t.footer.accessibility}
-          </button>
+          </a>
         </p>
       </footer>
 

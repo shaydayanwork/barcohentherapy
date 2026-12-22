@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { APP_IMAGES } from '../data/assets';
+import { getRouteHref, shouldInterceptNavigationClick } from '../lib/routing';
 import type { LocaleBundle, RouteId } from '../types';
 
 interface TreeOfLifeExplorerProps {
@@ -23,14 +24,23 @@ export function TreeOfLifeExplorer({ t, onNavigate }: TreeOfLifeExplorerProps) {
     });
   };
 
+  const handleLinkClick = (route: RouteId) => (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!shouldInterceptNavigationClick(event)) return;
+    event.preventDefault();
+    onNavigate(route);
+  };
+
   return (
     <>
       <nav className="breadcrumb container view-enter" aria-label="Breadcrumb">
         <ol>
           <li>
-            <button type="button" onClick={() => onNavigate('home')}>
+            <a
+              href={getRouteHref('home')}
+              onClick={handleLinkClick('home')}
+            >
               {t.sharedTopic.homeCrumb}
-            </button>
+            </a>
           </li>
           <li>
             <span>{tr.crumb}</span>
@@ -68,7 +78,14 @@ export function TreeOfLifeExplorer({ t, onNavigate }: TreeOfLifeExplorerProps) {
                 <div className="branch-heading">
                   <span className="branch-number">{branchNum}</span>
                   <div>
-                    <h2>{branch.title}</h2>
+                    <h2>
+                      <a
+                        href={getRouteHref(branch.route)}
+                        onClick={handleLinkClick(branch.route)}
+                      >
+                        {branch.title}
+                      </a>
+                    </h2>
                     <p>{branch.desc}</p>
                   </div>
                 </div>
@@ -129,13 +146,13 @@ export function TreeOfLifeExplorer({ t, onNavigate }: TreeOfLifeExplorerProps) {
               <h3>{tr.col2Title}</h3>
               <p>{tr.col2Text}</p>
               {selectedBranch && (
-                <button
-                  type="button"
+                <a
                   className="panel-link"
-                  onClick={() => onNavigate(selectedBranch.route)}
+                  href={getRouteHref(selectedBranch.route)}
+                  onClick={handleLinkClick(selectedBranch.route)}
                 >
                   {tr.fullLink} {t.dir === 'rtl' ? '←' : '↗'}
-                </button>
+                </a>
               )}
             </div>
           </div>
@@ -148,13 +165,13 @@ export function TreeOfLifeExplorer({ t, onNavigate }: TreeOfLifeExplorerProps) {
             <h2>{tr.startH2}</h2>
             <p>{tr.startP}</p>
           </div>
-          <button
-            type="button"
+          <a
             className="btn"
-            onClick={() => onNavigate('contact')}
+            href={getRouteHref('contact')}
+            onClick={handleLinkClick('contact')}
           >
             {tr.startBtn}
-          </button>
+          </a>
         </div>
       </div>
     </>

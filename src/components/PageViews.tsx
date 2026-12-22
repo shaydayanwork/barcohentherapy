@@ -1,4 +1,6 @@
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { APP_IMAGES } from '../data/assets';
+import { getRouteHref, shouldInterceptNavigationClick } from '../lib/routing';
 import { ContactSection } from './ContactSection';
 import { ImageWithFallback } from './ImageWithFallback';
 import type { LocaleBundle, RouteId, TopicKey } from '../types';
@@ -6,6 +8,14 @@ import type { LocaleBundle, RouteId, TopicKey } from '../types';
 interface ViewProps {
   t: LocaleBundle;
   onNavigate: (route: RouteId) => void;
+}
+
+function makeNavHandler(onNavigate: (route: RouteId) => void, route: RouteId) {
+  return (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (!shouldInterceptNavigationClick(event)) return;
+    event.preventDefault();
+    onNavigate(route);
+  };
 }
 
 function Breadcrumb({
@@ -23,9 +33,12 @@ function Breadcrumb({
           return (
             <li key={`${item.label}-${idx}`}>
               {item.route && !isLast ? (
-                <button type="button" onClick={() => onNavigate(item.route!)}>
+                <a
+                  href={getRouteHref(item.route)}
+                  onClick={makeNavHandler(onNavigate, item.route)}
+                >
                   {item.label}
-                </button>
+                </a>
               ) : (
                 <span>{item.label}</span>
               )}
@@ -48,22 +61,26 @@ export function HomeView({ t, onNavigate }: ViewProps) {
           <h1 id="hero-title">{h.h1}</h1>
           <p className="lead">{h.lead}</p>
           <div className="actions">
-            <button type="button" className="btn" onClick={() => onNavigate('contact')}>
+            <a
+              className="btn"
+              href={getRouteHref('contact')}
+              onClick={makeNavHandler(onNavigate, 'contact')}
+            >
               {h.ctaPrimary}
-            </button>
-            <button
-              type="button"
+            </a>
+            <a
               className="btn secondary"
-              onClick={() => onNavigate('approach')}
+              href={getRouteHref('approach')}
+              onClick={makeNavHandler(onNavigate, 'approach')}
             >
               {h.ctaSecondary}
-            </button>
+            </a>
           </div>
           <p style={{ color: '#625d51' }}>{h.sub}</p>
         </div>
         <ImageWithFallback
           src={APP_IMAGES.portrait}
-          alt={t.brand}
+          alt={t.about.caption}
           fallbackLabel={t.brand}
           className="hero-photo"
         />
@@ -75,13 +92,13 @@ export function HomeView({ t, onNavigate }: ViewProps) {
             <span className="eyebrow">{h.introEyebrow}</span>
             <h2>{h.introH2}</h2>
             <p>{h.introP}</p>
-            <button
-              type="button"
+            <a
               className="btn secondary"
-              onClick={() => onNavigate('about')}
+              href={getRouteHref('about')}
+              onClick={makeNavHandler(onNavigate, 'about')}
             >
               {h.introBtn}
-            </button>
+            </a>
           </div>
           <ImageWithFallback
             src={APP_IMAGES.readingNook}
@@ -99,26 +116,26 @@ export function HomeView({ t, onNavigate }: ViewProps) {
           <p>{h.treatP}</p>
           <div className="cards">
             {t.cards.map((card) => (
-              <button
+              <a
                 key={card.route}
-                type="button"
                 className="card"
-                onClick={() => onNavigate(card.route)}
+                href={getRouteHref(card.route)}
+                onClick={makeNavHandler(onNavigate, card.route)}
               >
                 <small>{card.num}</small>
                 <h3>{card.group}</h3>
                 <span>{t.topicsDir.readMore} ↗</span>
-              </button>
+              </a>
             ))}
           </div>
           <p style={{ marginTop: '28px' }}>
-            <button
-              type="button"
+            <a
               className="btn secondary"
-              onClick={() => onNavigate('topics')}
+              href={getRouteHref('topics')}
+              onClick={makeNavHandler(onNavigate, 'topics')}
             >
               {h.treatAll} ↗
-            </button>
+            </a>
           </p>
         </div>
       </section>
@@ -128,13 +145,13 @@ export function HomeView({ t, onNavigate }: ViewProps) {
           <h2 id="approach-title">{h.approachH2}</h2>
           <p>{h.approachP1}</p>
           <p>{h.approachP2}</p>
-          <button
-            type="button"
+          <a
             className="btn secondary"
-            onClick={() => onNavigate('approach')}
+            href={getRouteHref('approach')}
+            onClick={makeNavHandler(onNavigate, 'approach')}
           >
             {h.approachBtn} ↗
-          </button>
+          </a>
         </div>
       </section>
 
@@ -171,20 +188,24 @@ export function AboutView({ t, onNavigate }: ViewProps) {
             </p>
           </div>
           <div className="about-body">
-            <h2>{a.h2}</h2>
+            <h1>{a.h2}</h1>
             <p>{a.p1}</p>
             <p>{a.p2}</p>
             <div className="credentials">
-              <h3>{a.credH3}</h3>
+              <h2>{a.credH3}</h2>
               <ul>
                 {a.creds.map((cred) => (
                   <li key={cred}>{cred}</li>
                 ))}
               </ul>
             </div>
-            <button type="button" className="btn" onClick={() => onNavigate('contact')}>
+            <a
+              className="btn"
+              href={getRouteHref('contact')}
+              onClick={makeNavHandler(onNavigate, 'contact')}
+            >
               {a.cta}
-            </button>
+            </a>
           </div>
         </div>
       </section>
@@ -228,29 +249,39 @@ export function TopicsDirectoryView({ t, onNavigate }: ViewProps) {
               <small>{card.group}</small>
               <h3>{card.title}</h3>
               <span>{card.desc}</span>
-              <button
-                type="button"
+              <a
                 className="btn"
-                onClick={() => onNavigate(card.route)}
+                href={getRouteHref(card.route)}
+                onClick={makeNavHandler(onNavigate, card.route)}
               >
                 {d.readMore} ↗
-              </button>
+              </a>
             </div>
           ))}
         </div>
         <div className="callout">{d.callout}</div>
         <div className="gridlinks">
-          <button type="button" onClick={() => onNavigate('services')}>
+          <a
+            href={getRouteHref('services')}
+            onClick={makeNavHandler(onNavigate, 'services')}
+          >
             {d.treeLink} ↗
-          </button>
-          <button type="button" onClick={() => onNavigate('approach')}>
+          </a>
+          <a
+            href={getRouteHref('approach')}
+            onClick={makeNavHandler(onNavigate, 'approach')}
+          >
             {d.approachLink} ↗
-          </button>
+          </a>
         </div>
         <p style={{ marginTop: '2rem' }}>
-          <button type="button" className="btn" onClick={() => onNavigate('contact')}>
+          <a
+            className="btn"
+            href={getRouteHref('contact')}
+            onClick={makeNavHandler(onNavigate, 'contact')}
+          >
             {t.sharedTopic.beginBtn}
-          </button>
+          </a>
         </p>
       </section>
     </>
@@ -296,17 +327,27 @@ export function TopicDetailView({
           <h2>{s.beginH2}</h2>
           <p>{s.beginP}</p>
           <p>
-            <button type="button" className="btn" onClick={() => onNavigate('contact')}>
+            <a
+              className="btn"
+              href={getRouteHref('contact')}
+              onClick={makeNavHandler(onNavigate, 'contact')}
+            >
               {s.beginBtn}
-            </button>
+            </a>
           </p>
           <div className="gridlinks">
-            <button type="button" onClick={() => onNavigate('services')}>
+            <a
+              href={getRouteHref('services')}
+              onClick={makeNavHandler(onNavigate, 'services')}
+            >
               {s.linkTree} ↗
-            </button>
-            <button type="button" onClick={() => onNavigate('approach')}>
+            </a>
+            <a
+              href={getRouteHref('approach')}
+              onClick={makeNavHandler(onNavigate, 'approach')}
+            >
               {s.linkApproach} ↗
-            </button>
+            </a>
           </div>
         </article>
       </section>

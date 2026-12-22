@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { CONTENT } from './data/content';
+import { getRouteSeo } from './data/seo';
+import {
+  VALID_TOPICS,
+  getRouteHref,
+  isValidRoute,
+  parseLocationRoute,
+} from './lib/routing';
 import { Layout } from './components/Layout';
 import { TreeOfLifeExplorer } from './components/TreeOfLifeExplorer';
 import {
@@ -13,32 +20,40 @@ import {
 } from './components/PageViews';
 import type { Lang, RouteId, TopicKey } from './types';
 
-const VALID_TOPICS: TopicKey[] = [
-  'anxiety',
-  'trauma',
-  'depression',
-  'relationships',
-  'transitions',
-  'approach',
-];
-
-const VALID_ROUTES: RouteId[] = [
-  'home',
-  'about',
-  'services',
-  'topics',
-  'contact',
-  'privacy',
-  'accessibility',
-  ...VALID_TOPICS,
-];
-
-function parseHashRoute(): RouteId {
-  const raw = (window.location.hash || '#home').replace(/^#\/?/, '') as RouteId;
-  return VALID_ROUTES.includes(raw) ? raw : 'home';
+function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
+  let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
 }
 
-function getInitialLang(): Lang {
+function setCanonicalLink(href: string) {
+  let el = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!el) {
+    el = document.createElement('link');
+    el.setAttribute('rel', 'canonical');
+    document.head.appendChild(el);
+  }
+  el.setAttribute('href', href);
+}
+
+function setJsonLdScript(data: Record<string, unknown>) {
+  let el = document.head.querySelector<HTMLScriptElement>('script#seo-jsonld');
+  if (!el) {
+    el = document.createElement('script');
+    el.id = 'seo-jsonld';
+    el.type = 'application/ld+json';
+    document.head.appendChild(el);
+  }
+  el.textContent = JSON.stringify(data);
+}
+
+function getInitialLang(initialLang?: Lang): Lang {
+  if (initialLang) return initialLang;
+  if (typeof window === 'undefined') return 'he';
   try {
     const saved = window.localStorage.getItem('bar_lang');
     if (saved === 'he' || saved === 'en') return saved;
@@ -48,15 +63,40 @@ function getInitialLang(): Lang {
   return 'he';
 }
 
-export default function App() {
-  const [lang, setLang] = useState<Lang>(getInitialLang);
-  const [route, setRoute] = useState<RouteId>(parseHashRoute);
+function getInitialRoute(initialRoute?: RouteId): RouteId {
+  if (initialRoute) return initialRoute;
+  if (typeof window === 'undefined') return 'home';
+
+  try {
+    const redirectPath = window.sessionStorage.getItem('gh_spa_redirect');
+    if (redirectPath) {
+      window.sessionStorage.removeItem('gh_spa_redirect');
+      const restored = parseLocationRoute(redirectPath, '');
+      if (isValidRoute(restored.route)) {
+        return restored.route;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  return parseLocationRoute(window.location.pathname, window.location.hash).route;
+}
+
+export interface AppProps {
+  initialRoute?: RouteId;
+  initialLang?: Lang;
+}
+
+export default function App({ initialRoute, initialLang }: AppProps = {}) {
+  const [lang, setLang] = useState<Lang>(() => getInitialLang(initialLang));
+  const [route, setRoute] = useState<RouteId>(() => getInitialRoute(initialRoute));
 
   const t = CONTENT[lang];
 
   // Register PWA service worker for offline caching & auto-updates
   useEffect(() => {
-    if ('serviceWorker' in navigator) {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       try {
         registerSW({
           immediate: true,
@@ -70,6 +110,17 @@ export default function App() {
     }
   }, []);
 
+  // Normalize URL on first load when redirected from 404.html or legacy hash URL
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const parsed = parseLocationRoute(window.location.pathname, window.location.hash);
+    const desiredHref = getRouteHref(route);
+    if (parsed.fromHash || window.location.pathname !== desiredHref) {
+      window.history.replaceState({ route }, '', desiredHref);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync HTML direction, lang attribute, and localStorage
   useEffect(() => {
     document.documentElement.dir = t.dir;
@@ -81,33 +132,50 @@ export default function App() {
     }
   }, [lang, t.dir]);
 
-  // Listen for browser back/forward hash navigation
+  // Listen for browser back/forward navigation
   useEffect(() => {
-    const handleHashChange = () => {
-      setRoute(parseHashRoute());
+    const handlePopState = () => {
+      const next = parseLocationRoute(window.location.pathname, window.location.hash).route;
+      setRoute(next);
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Update document title per route and language
+  // Keep per-page SEO head tags & JSON-LD synchronized on route or language change
   useEffect(() => {
-    if (route === 'home') document.title = t.home.title;
-    else if (route === 'about') document.title = t.about.title;
-    else if (route === 'services') document.title = t.tree.title;
-    else if (route === 'topics') document.title = t.topicsDir.title;
-    else if (route === 'contact') document.title = t.contact.title;
-    else if (route === 'privacy') document.title = t.privacy.title;
-    else if (route === 'accessibility') document.title = t.accessibility.title;
-    else document.title = t.pages[route].title;
-  }, [route, t]);
+    const seo = getRouteSeo(route, lang);
+    document.title = seo.title;
+    setCanonicalLink(seo.canonicalUrl);
+    setMetaTag('name', 'description', seo.description);
+    setMetaTag('name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+    setMetaTag('property', 'og:title', seo.title);
+    setMetaTag('property', 'og:description', seo.description);
+    setMetaTag('property', 'og:url', seo.canonicalUrl);
+    setMetaTag('property', 'og:type', seo.ogType);
+    setMetaTag('property', 'og:image', seo.ogImage);
+    setMetaTag('property', 'og:image:alt', seo.ogImageAlt);
+    setMetaTag('property', 'og:site_name', seo.siteName);
+    setMetaTag('property', 'og:locale', seo.ogLocale);
+    setMetaTag('property', 'og:locale:alternate', seo.ogLocaleAlternate);
+    setMetaTag('name', 'twitter:card', 'summary_large_image');
+    setMetaTag('name', 'twitter:title', seo.title);
+    setMetaTag('name', 'twitter:description', seo.description);
+    setMetaTag('name', 'twitter:image', seo.ogImage);
+    setMetaTag('name', 'twitter:image:alt', seo.ogImageAlt);
+    setJsonLdScript(seo.jsonLd);
+  }, [route, lang]);
 
   const navigate = (nextRoute: RouteId) => {
-    if (window.location.hash !== `#${nextRoute}`) {
-      window.location.hash = `#${nextRoute}`;
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const nextHref = getRouteHref(nextRoute);
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== nextHref) {
+        window.history.pushState({ route: nextRoute }, '', nextHref);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
     setRoute(nextRoute);
   };
